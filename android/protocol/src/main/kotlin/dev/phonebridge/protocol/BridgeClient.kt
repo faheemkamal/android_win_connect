@@ -13,6 +13,7 @@ import java.io.BufferedOutputStream
 import java.io.EOFException
 import java.io.IOException
 import java.net.Socket
+import javax.net.SocketFactory
 import javax.net.ssl.SSLSocket
 
 /** The PC on the other end of a session, as identified during the handshake. */
@@ -44,11 +45,13 @@ sealed class BridgeConnectException(message: String, cause: Throwable? = null) :
 class BridgeClient(
     private val identity: DeviceIdentity,
     private val log: ProtocolLogger = ProtocolLogger.NONE,
+    /** Supplies the socket factory per attempt (on Android: the Wi-Fi network's factory). */
+    private val socketFactory: () -> SocketFactory = { SocketFactory.getDefault() },
 ) {
     /** Opens an authenticated session with a PC whose fingerprint was pinned at pairing. */
     suspend fun connect(host: String, port: Int, pcFingerprint: ByteArray, hello: Hello, scope: CoroutineScope): PcSession =
         withContext(Dispatchers.IO) {
-            val socket = Tls.connect(Tls.clientContext(identity, pcFingerprint), host, port)
+            val socket = Tls.connect(Tls.clientContext(identity, pcFingerprint), host, port, socketFactory = socketFactory())
             try {
                 val io = FramedIo(socket)
                 io.write(hello.copy(intent = Intents.CONNECT))
@@ -74,7 +77,7 @@ class BridgeClient(
         scope: CoroutineScope,
         confirm: suspend (PairingPrompt) -> Boolean,
     ): PcSession = withContext(Dispatchers.IO) {
-        val socket = Tls.connect(Tls.clientContext(identity, null), host, port)
+        val socket = Tls.connect(Tls.clientContext(identity, null), host, port, socketFactory = socketFactory())
         try {
             socket.soTimeout = Protocol.PAIRING_TIMEOUT_MS.toInt()
             val io = FramedIo(socket)

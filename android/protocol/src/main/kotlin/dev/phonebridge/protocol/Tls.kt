@@ -2,6 +2,7 @@ package dev.phonebridge.protocol
 
 import java.net.InetSocketAddress
 import java.net.Socket
+import javax.net.SocketFactory
 import java.security.Principal
 import java.security.PrivateKey
 import java.security.SecureRandom
@@ -28,8 +29,15 @@ object Tls {
         }
 
     /** Opens TCP, then TLS. The returned socket has completed its handshake. */
-    fun connect(context: SSLContext, host: String, port: Int, connectTimeoutMs: Int = Protocol.CONNECT_TIMEOUT_MS): SSLSocket {
-        val raw = Socket()
+    /** [socketFactory] lets Android bind the socket to the Wi-Fi network. */
+    fun connect(
+        context: SSLContext,
+        host: String,
+        port: Int,
+        connectTimeoutMs: Int = Protocol.CONNECT_TIMEOUT_MS,
+        socketFactory: SocketFactory = SocketFactory.getDefault(),
+    ): SSLSocket {
+        val raw = socketFactory.createSocket()
         try {
             raw.connect(InetSocketAddress(host, port), connectTimeoutMs)
             raw.tcpNoDelay = true

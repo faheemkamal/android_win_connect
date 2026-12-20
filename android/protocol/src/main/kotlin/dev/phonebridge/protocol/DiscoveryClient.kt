@@ -21,10 +21,13 @@ object DiscoveryClient {
         port: Int = Protocol.UDP_PORT,
         listenMs: Long = 1_500,
         log: ProtocolLogger = ProtocolLogger.NONE,
+        /** Called on the new socket before sending, e.g. to bind it to the Wi-Fi network. */
+        prepare: (DatagramSocket) -> Unit = {},
         stopWhen: (Found) -> Boolean = { false },
     ): List<Found> = withContext(Dispatchers.IO) {
         val results = LinkedHashMap<String, Found>()
         DatagramSocket().use { socket ->
+            prepare(socket)
             socket.broadcast = true
             socket.soTimeout = 200
             val payload = MessageCodec.encodeProbe(probe)

@@ -50,6 +50,13 @@ android {
         buildConfig = true
     }
 
+    lint {
+        // targetSdk stays at 36 on purpose: Android 17 (API 37) adds a local-network permission
+        // that needs a runtime prompt; adopt it deliberately rather than by accident.
+        disable += setOf("OldTargetApi", "UseKtx", "DataExtractionRules", "ObsoleteSdkInt")
+        abortOnError = true
+    }
+
     packaging {
         resources {
             excludes += setOf("META-INF/AL2.0", "META-INF/LGPL2.1", "META-INF/versions/9/previous-compilation-data.bin")
@@ -63,7 +70,6 @@ dependencies {
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.lifecycle.runtime.compose)
-    implementation(libs.androidx.lifecycle.service)
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.ui)
     implementation(libs.compose.ui.tooling.preview)
