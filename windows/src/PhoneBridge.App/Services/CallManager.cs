@@ -267,6 +267,27 @@ public sealed class CallManager : ObservableObject
 
         RaiseAll();
         if (_settings.ShowCallWindow) ShowWindow();
+        if (call.Number is null && call.Direction == CallDirections.Incoming && _hfp.IsConnected) _ = FillCallerFromHfpAsync(call.Id);
+    }
+
+    /// <summary>
+    /// If the phone could not read the caller's number, Windows usually has it from the Bluetooth
+    /// hands-free link (caller ID is part of HFP), so take it from there.
+    /// </summary>
+    private async Task FillCallerFromHfpAsync(string callId)
+    {
+        for (int attempt = 0; attempt < 4 && _current?.Id == callId && _current.Number is null; attempt++)
+        {
+            var incoming = (await _hfp.GetCallsAsync()).FirstOrDefault(c => c.Incoming && !string.IsNullOrEmpty(c.Number));
+            if (incoming is not null && _current?.Id == callId)
+            {
+                string? name = string.IsNullOrWhiteSpace(incoming.Name) || incoming.Name == incoming.Number ? null : incoming.Name;
+                _current = _current with { Number = incoming.Number, Name = _current.Name ?? name };
+                RaiseAll();
+                return;
+            }
+            await Task.Delay(500);
+        }
     }
 
     private void EndCall()

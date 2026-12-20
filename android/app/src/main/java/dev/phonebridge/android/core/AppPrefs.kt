@@ -9,8 +9,4 @@ class AppPrefs(context: Context) {
     var serviceEnabled: Boolean
         get() = prefs.getBoolean("serviceEnabled", true)
         set(value) = prefs.edit().putBoolean("serviceEnabled", value).apply()
-
-    var forwardNotifications: Boolean
-        get() = prefs.getBoolean("forwardNotifications", true)
-        set(value) = prefs.edit().putBoolean("forwardNotifications", value).apply()
 }
