@@ -1,0 +1,90 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  MSIX manifest for PhoneBridge (packaged by Build-Msix.ps1).
+
+  Package identity is required for Bluetooth calling: the phoneLineTransportManagement capability
+  lets PhoneBridge claim the Bluetooth Hands-Free role so phone-call audio plays on this PC. It is a
+  restricted capability, which only matters for Microsoft Store submission; sideloaded packages need
+  no approval.
+
+  Publisher must match the subject of the signing certificate exactly (New-DevCert.ps1 creates one).
+-->
+<Package
+  xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
+  xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+  xmlns:desktop="http://schemas.microsoft.com/appx/manifest/desktop/windows10"
+  xmlns:desktop2="http://schemas.microsoft.com/appx/manifest/desktop/windows10/2"
+  xmlns:com="http://schemas.microsoft.com/appx/manifest/com/windows10"
+  xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
+  IgnorableNamespaces="uap desktop desktop2 com rescap">
+
+  <Identity Name="PhoneBridge" Publisher="CN=PhoneBridge Dev" Version="0.1.0.0" ProcessorArchitecture="x64" />
+
+  <Properties>
+    <DisplayName>PhoneBridge</DisplayName>
+    <PublisherDisplayName>PhoneBridge</PublisherDisplayName>
+    <Description>Calls, messages and notifications from your Android phone on this PC.</Description>
+    <Logo>Images\StoreLogo.png</Logo>
+  </Properties>
+
+  <Dependencies>
+    <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.19041.0" MaxVersionTested="10.0.26100.0" />
+  </Dependencies>
+
+  <Resources>
+    <Resource Language="en-us" />
+  </Resources>
+
+  <Applications>
+    <Application Id="App" Executable="PhoneBridge.exe" EntryPoint="Windows.FullTrustApplication">
+      <uap:VisualElements
+        DisplayName="PhoneBridge"
+        Description="Calls, messages and notifications from your Android phone on this PC."
+        BackgroundColor="transparent"
+        Square150x150Logo="Images\Square150x150Logo.png"
+        Square44x44Logo="Images\Square44x44Logo.png">
+        <uap:DefaultTile Wide310x150Logo="Images\Wide310x150Logo.png" />
+      </uap:VisualElements>
+
+      <Extensions>
+        <!-- Start at sign-in (the app then opens straight to the tray). -->
+        <desktop:Extension Category="windows.startupTask" Executable="PhoneBridge.exe" EntryPoint="Windows.FullTrustApplication">
+          <desktop:StartupTask TaskId="PhoneBridgeStartup" Enabled="true" DisplayName="PhoneBridge" />
+        </desktop:Extension>
+
+        <!-- Lets toast buttons (Reply, Call back, ...) reach the app. -->
+        <desktop:Extension Category="windows.toastNotificationActivation">
+          <desktop:ToastNotificationActivation ToastActivatorCLSID="9a5e6f29-0590-4a6a-89db-7c176a799d7a" />
+        </desktop:Extension>
+        <com:Extension Category="windows.comServer">
+          <com:ComServer>
+            <com:ExeServer Executable="PhoneBridge.exe" Arguments="-ToastActivated" DisplayName="PhoneBridge notifications">
+              <com:Class Id="9a5e6f29-0590-4a6a-89db-7c176a799d7a" DisplayName="PhoneBridge notifications" />
+            </com:ExeServer>
+          </com:ComServer>
+        </com:Extension>
+      </Extensions>
+    </Application>
+  </Applications>
+
+  <Extensions>
+    <!-- Lets the phone reach the PC without a firewall prompt. Every profile, because Windows 11
+         marks new Wi-Fi networks as Public by default. Strangers are not let in: the PC only answers
+         paired phones, or any phone during the few minutes after you click "Add phone", and every
+         connection is TLS-encrypted. -->
+    <desktop2:Extension Category="windows.firewallRules">
+      <desktop2:FirewallRules Executable="PhoneBridge.exe">
+        <desktop2:Rule Direction="in" IPProtocol="TCP" LocalPortMin="48170" LocalPortMax="48170" Profile="all" />
+        <desktop2:Rule Direction="in" IPProtocol="UDP" LocalPortMin="48171" LocalPortMax="48171" Profile="all" />
+      </desktop2:FirewallRules>
+    </desktop2:Extension>
+  </Extensions>
+
+  <Capabilities>
+    <rescap:Capability Name="runFullTrust" />
+    <uap:Capability Name="phoneCall" />
+    <rescap:Capability Name="phoneCallSystem" />
+    <rescap:Capability Name="phoneLineTransportManagement" />
+    <DeviceCapability Name="bluetooth" />
+  </Capabilities>
+</Package>

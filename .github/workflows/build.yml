@@ -1,0 +1,132 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_NOLOGO: "1"
+  DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+  TESTINGPLATFORM_TELEMETRY_OPTOUT: "1"
+
+jobs:
+  protocol:
+    name: Protocol tests (C#, Kotlin, interop)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: "10.0.x"
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: gradle/actions/setup-gradle@v6
+      - name: C# core tests
+        working-directory: windows
+        run: dotnet test --project tests/PhoneBridge.Core.Tests
+      - name: Kotlin protocol tests
+        working-directory: android
+        run: ./gradlew --no-daemon :protocol:test
+      - name: Interop test (C# server <-> Kotlin client)
+        run: ./tools/interop-test.sh
+
+  android:
+    name: Android app
+    runs-on: ubuntu-latest
+    env:
+      HAS_KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: android-actions/setup-android@v4
+      - name: Install SDK platform 37.2
+        run: yes | sdkmanager --licenses > /dev/null && sdkmanager "platforms;android-37.2" "build-tools;37.0.0"
+      - uses: gradle/actions/setup-gradle@v6
+      - name: Release signing key (optional, from secrets)
+        if: env.HAS_KEYSTORE == 'true'
+        run: |
+          echo "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" | base64 --decode > "$RUNNER_TEMP/phonebridge.jks"
+          echo "PHONEBRIDGE_KEYSTORE=$RUNNER_TEMP/phonebridge.jks" >> "$GITHUB_ENV"
+          echo "PHONEBRIDGE_KEYSTORE_PASSWORD=${{ secrets.ANDROID_KEYSTORE_PASSWORD }}" >> "$GITHUB_ENV"
+          echo "PHONEBRIDGE_KEY_ALIAS=${{ secrets.ANDROID_KEY_ALIAS }}" >> "$GITHUB_ENV"
+      - name: Lint and build
+        working-directory: android
+        run: ./gradlew --no-daemon :app:lintDebug :app:assembleDebug :app:assembleRelease
+      - name: Collect APKs
+        run: |
+          mkdir -p dist
+          cp android/app/build/outputs/apk/debug/app-debug.apk dist/PhoneBridge-debug.apk
+          cp android/app/build/outputs/apk/release/app-release.apk dist/PhoneBridge.apk
+      - uses: actions/upload-artifact@v7
+        with:
+          name: PhoneBridge-android
+          path: dist/*.apk
+
+  windows:
+    name: Windows app (MSIX)
+    runs-on: windows-latest
+    env:
+      HAS_PFX: ${{ secrets.WINDOWS_PFX_BASE64 != '' }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: "10.0.x"
+      - name: C# core tests
+        working-directory: windows
+        run: dotnet test --project tests/PhoneBridge.Core.Tests
+      - name: Signing certificate (from secrets)
+        if: env.HAS_PFX == 'true'
+        shell: pwsh
+        run: |
+          $path = Join-Path $env:RUNNER_TEMP "phonebridge.pfx"
+          [IO.File]::WriteAllBytes($path, [Convert]::FromBase64String("${{ secrets.WINDOWS_PFX_BASE64 }}"))
+          "PFX_PATH=$path" | Out-File -FilePath $env:GITHUB_ENV -Append
+          "PFX_PASSWORD=${{ secrets.WINDOWS_PFX_PASSWORD }}" | Out-File -FilePath $env:GITHUB_ENV -Append
+      - name: Build and sign MSIX
+        shell: pwsh
+        working-directory: windows/packaging
+        run: |
+          $version = "0.1.${{ github.run_number }}.0"
+          if ($env:PFX_PATH) {
+            ./Build-Msix.ps1 -Version $version -CertPath $env:PFX_PATH -CertPassword $env:PFX_PASSWORD
+          } else {
+            # No signing secret: sign with a throwaway certificate (shipped as PhoneBridge.cer).
+            ./Build-Msix.ps1 -Version $version
+          }
+      - uses: actions/upload-artifact@v7
+        with:
+          name: PhoneBridge-windows
+          path: |
+            windows/packaging/out/*.msix
+            windows/packaging/out/PhoneBridge.cer
+            windows/packaging/out/Install-PhoneBridge.ps1
+
+  release:
+    name: GitHub release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [protocol, android, windows]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: artifacts
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${GITHUB_REF_NAME}" --repo "${GITHUB_REPOSITORY}" --title "PhoneBridge ${GITHUB_REF_NAME}" --generate-notes \
+            artifacts/PhoneBridge-android/*.apk artifacts/PhoneBridge-windows/*
