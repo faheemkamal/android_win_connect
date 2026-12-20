@@ -1,0 +1,34 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows10.0.22621.0</TargetFramework>
+    <TargetPlatformMinVersion>10.0.19041.0</TargetPlatformMinVersion>
+    <SupportedOSPlatformVersion>10.0.19041.0</SupportedOSPlatformVersion>
+    <UseWPF>true</UseWPF>
+    <!-- Only for the tray icon (System.Windows.Forms.NotifyIcon). -->
+    <UseWindowsForms>true</UseWindowsForms>
+    <!-- Lets the app compile on Linux/macOS CI too; it still only runs on Windows. -->
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <!-- WPF and WinForms share type names; usings are listed explicitly in GlobalUsings.cs. -->
+    <ImplicitUsings>disable</ImplicitUsings>
+    <AssemblyName>PhoneBridge</AssemblyName>
+    <RootNamespace>PhoneBridge.App</RootNamespace>
+    <ApplicationIcon>Assets\PhoneBridge.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <RuntimeIdentifiers>win-x64;win-arm64</RuntimeIdentifiers>
+    <NoWarn>$(NoWarn);WPF0001</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\PhoneBridge.Core\PhoneBridge.Core.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Toolkit.Uwp.Notifications" Version="7.1.3" />
+    <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="10.0.16" />
+  </ItemGroup>
+  <ItemGroup>
+    <Resource Include="Assets\PhoneBridge.png" />
+    <Content Include="Assets\PhoneBridge.ico" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="Assets\PhoneBridge.png" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="Assets\ring.wav" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,147 @@
+<UserControl x:Class="PhoneBridge.App.Views.SettingsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel MaxWidth="820" HorizontalAlignment="Left" Margin="0,0,12,0">
+            <TextBlock Text="Settings" Style="{StaticResource PageTitle}" />
+
+            <!-- Phones -->
+            <Border Style="{StaticResource Card}">
+                <StackPanel>
+                    <DockPanel>
+                        <Button DockPanel.Dock="Right" Command="{Binding AddPhoneCommand}" Style="{DynamicResource AccentButtonStyle}" Padding="14,6">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Style="{StaticResource Icon}" Text="&#xE710;" FontSize="12" Foreground="{DynamicResource TextOnAccentFillColorPrimaryBrush}" />
+                                <TextBlock Text="Add phone" Margin="6,0,0,0" />
+                            </StackPanel>
+                        </Button>
+                        <TextBlock Text="Phones" Style="{StaticResource SectionTitle}" VerticalAlignment="Center" Margin="0" />
+                    </DockPanel>
+
+                    <TextBlock Text="No phone paired yet." Style="{StaticResource Secondary}" Margin="0,10,0,0"
+                               Visibility="{Binding PairedPhones.Count, Converter={StaticResource NullToVisibility}, ConverterParameter=invert}" />
+
+                    <ItemsControl ItemsSource="{Binding PairedPhones}" Margin="0,10,0,0">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <DockPanel Margin="0,6">
+                                    <Button DockPanel.Dock="Right" Content="Remove" Padding="12,4"
+                                            Command="{Binding DataContext.RemovePhoneCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                            CommandParameter="{Binding}" />
+                                    <TextBlock Style="{StaticResource Icon}" Text="&#xE8EA;" FontSize="20" Margin="0,0,12,0" />
+                                    <StackPanel>
+                                        <TextBlock Text="{Binding DeviceName}" FontWeight="SemiBold" />
+                                        <TextBlock Style="{StaticResource Secondary}" FontSize="12">
+                                            <Run Text="{Binding Model, Mode=OneWay}" /><Run Text="   last address " /><Run Text="{Binding LastAddress, Mode=OneWay}" />
+                                        </TextBlock>
+                                    </StackPanel>
+                                </DockPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+
+                    <!-- Pairing panel -->
+                    <Border Margin="0,12,0,0" Padding="14" CornerRadius="8" Background="{DynamicResource SubtleFillColorSecondaryBrush}"
+                            Visibility="{Binding IsPairing, Converter={StaticResource BoolToVisibility}}">
+                        <StackPanel>
+                            <TextBlock Text="Pair a phone" FontWeight="SemiBold" FontSize="15" />
+                            <TextBlock Style="{StaticResource Secondary}" Margin="0,6,0,0">
+                                1. Install PhoneBridge on your Android phone and open it.<LineBreak />
+                                2. Make sure the phone is on the same Wi-Fi as this PC.<LineBreak />
+                                3. On the phone, tap "Pair with PC" and choose this PC.
+                            </TextBlock>
+                            <TextBlock Margin="0,10,0,0" Style="{StaticResource Secondary}">
+                                <Run Text="This PC:" /> <Run Text="{Binding PcName, Mode=OneWay}" FontWeight="SemiBold" />
+                                <Run Text="   If the phone does not find it, enter this address on the phone:" />
+                                <Run Text="{Binding PcAddresses, Mode=OneWay}" FontWeight="SemiBold" />
+                            </TextBlock>
+
+                            <StackPanel Margin="0,14,0,0" Visibility="{Binding HasRequest, Converter={StaticResource BoolToVisibility}}">
+                                <TextBlock Text="Does your phone show this code?" />
+                                <TextBlock Text="{Binding PairingCode}" FontSize="40" FontFamily="Consolas" FontWeight="Bold" Margin="0,6,0,6" />
+                                <StackPanel Orientation="Horizontal">
+                                    <Button Content="Pair" Command="{Binding AcceptPairingCommand}" Style="{DynamicResource AccentButtonStyle}" Padding="18,6" />
+                                    <Button Content="Codes differ" Command="{Binding RejectPairingCommand}" Margin="8,0,0,0" Padding="14,6" />
+                                </StackPanel>
+                            </StackPanel>
+
+                            <TextBlock Text="{Binding PairingStatus}" Margin="0,12,0,0" TextWrapping="Wrap" />
+                            <Button Content="Stop pairing" Command="{Binding CancelPairingCommand}" HorizontalAlignment="Left" Margin="0,10,0,0" Padding="12,4" />
+                        </StackPanel>
+                    </Border>
+                    <TextBlock Text="{Binding PairingStatus}" Margin="0,10,0,0" TextWrapping="Wrap"
+                               Visibility="{Binding IsPairing, Converter={StaticResource BoolToVisibility}, ConverterParameter=invert}" />
+                </StackPanel>
+            </Border>
+
+            <!-- Bluetooth calling -->
+            <Border Style="{StaticResource Card}">
+                <StackPanel>
+                    <TextBlock Text="Talk through this PC (Bluetooth)" Style="{StaticResource SectionTitle}" />
+                    <TextBlock Style="{StaticResource Secondary}">
+                        Android does not let apps send call audio over Wi-Fi, so the voice uses Bluetooth, like a car kit. Who is calling,
+                        answering, declining and dialing work over Wi-Fi either way.
+                    </TextBlock>
+                    <TextBlock Style="{StaticResource Secondary}" Margin="0,8,0,0">
+                        1. Pair your phone with this PC in Windows Bluetooth settings (once).<LineBreak />
+                        2. Choose the phone below and click Connect. On the phone, allow "Phone calls" for this PC if asked.
+                    </TextBlock>
+                    <Border Margin="0,12,0,0" Padding="12" CornerRadius="6" Background="{DynamicResource SubtleFillColorSecondaryBrush}">
+                        <DockPanel>
+                            <TextBlock Style="{StaticResource Icon}" Text="&#xE702;" Margin="0,0,10,0" VerticalAlignment="Top" />
+                            <TextBlock Text="{Binding Hfp.StatusText}" TextWrapping="Wrap" />
+                        </DockPanel>
+                    </Border>
+                    <DockPanel Margin="0,12,0,0">
+                        <Button DockPanel.Dock="Right" Command="{Binding RefreshDevicesCommand}" ToolTip="Look for phones again" Padding="10,6" Margin="6,0,0,0">
+                            <TextBlock Style="{StaticResource Icon}" Text="&#xE72C;" FontSize="14" />
+                        </Button>
+                        <Button DockPanel.Dock="Right" Content="Connect" Command="{Binding ConnectHfpCommand}" Style="{DynamicResource AccentButtonStyle}" Padding="16,6" Margin="6,0,0,0" />
+                        <ComboBox ItemsSource="{Binding HfpDevices}" SelectedItem="{Binding SelectedDevice}" DisplayMemberPath="Name" />
+                    </DockPanel>
+                    <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                        <Button Content="Open Bluetooth settings" Command="{Binding OpenBluetoothSettingsCommand}" Padding="12,4" />
+                        <Button Content="Stop using Bluetooth calling" Command="{Binding ForgetHfpCommand}" Padding="12,4" Margin="8,0,0,0" />
+                    </StackPanel>
+                    <TextBlock Style="{StaticResource Secondary}" FontSize="12" Margin="0,10,0,0"
+                               Text="Hold, keypad tones and moving audio between PC and phone need Windows 11."
+                               Visibility="{Binding CallControlSupported, Converter={StaticResource BoolToVisibility}, ConverterParameter=invert}" />
+                    <TextBlock Style="{StaticResource Secondary}" FontSize="12" Margin="0,6,0,0"
+                               Text="If Phone Link is set up for calls with this phone, turn its calling off; only one app can be the phone's hands-free device." />
+                </StackPanel>
+            </Border>
+
+            <!-- Preferences -->
+            <Border Style="{StaticResource Card}">
+                <StackPanel>
+                    <TextBlock Text="Preferences" Style="{StaticResource SectionTitle}" />
+                    <CheckBox Content="Start PhoneBridge when I sign in to Windows" IsChecked="{Binding StartWithWindows}" Margin="0,4" />
+                    <CheckBox Content="Show the call window for incoming and active calls" IsChecked="{Binding ShowCallWindow}" Margin="0,4" />
+                    <CheckBox Content="Play a ringtone on this PC for incoming calls" IsChecked="{Binding RingOnPc}" Margin="0,4" />
+                    <CheckBox Content="Show missed calls as Windows notifications" IsChecked="{Binding CallToasts}" Margin="0,4" />
+                    <CheckBox Content="Show new text messages as Windows notifications" IsChecked="{Binding SmsToasts}" Margin="0,4" />
+                    <CheckBox Content="Show phone notifications as Windows notifications" IsChecked="{Binding NotificationToasts}" Margin="0,4" />
+                    <DockPanel Margin="0,8,0,0">
+                        <Button DockPanel.Dock="Right" Content="Unmute all" Command="{Binding ClearMutedAppsCommand}" Padding="12,4" />
+                        <TextBlock Style="{StaticResource Secondary}" VerticalAlignment="Center">
+                            <Run Text="Muted apps:" /> <Run Text="{Binding MutedAppsText, Mode=OneWay}" />
+                        </TextBlock>
+                    </DockPanel>
+                </StackPanel>
+            </Border>
+
+            <!-- About -->
+            <Border Style="{StaticResource Card}">
+                <StackPanel>
+                    <TextBlock Text="About" Style="{StaticResource SectionTitle}" />
+                    <TextBlock Style="{StaticResource Secondary}">
+                        <Run Text="Version" /> <Run Text="{Binding Version, Mode=OneWay}" /><LineBreak />
+                        <Run Text="Listening on TCP" /> <Run Text="{Binding Port, Mode=OneWay}" /> <Run Text="and UDP 48171 (local network only)." /><LineBreak />
+                        <Run Text="Data folder:" /> <Run Text="{Binding DataFolder, Mode=OneWay}" />
+                    </TextBlock>
+                    <Button Content="Open log folder" Command="{Binding OpenLogsCommand}" HorizontalAlignment="Left" Margin="0,10,0,0" Padding="12,4" />
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

@@ -1,0 +1,105 @@
+<Window x:Class="PhoneBridge.App.Views.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="clr-namespace:PhoneBridge.App.ViewModels"
+        xmlns:views="clr-namespace:PhoneBridge.App.Views"
+        Title="PhoneBridge" Width="1120" Height="740" MinWidth="900" MinHeight="580"
+        WindowStartupLocation="CenterScreen"
+        Icon="pack://application:,,,/Assets/PhoneBridge.png">
+    <Window.Resources>
+        <DataTemplate DataType="{x:Type vm:CallsViewModel}"><views:CallsView /></DataTemplate>
+        <DataTemplate DataType="{x:Type vm:MessagesViewModel}"><views:MessagesView /></DataTemplate>
+        <DataTemplate DataType="{x:Type vm:NotificationsViewModel}"><views:NotificationsView /></DataTemplate>
+        <DataTemplate DataType="{x:Type vm:SettingsViewModel}"><views:SettingsView /></DataTemplate>
+    </Window.Resources>
+
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="230" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+
+        <!-- Navigation -->
+        <DockPanel Background="{DynamicResource LayerFillColorDefaultBrush}">
+            <StackPanel DockPanel.Dock="Top" Margin="16,18,16,8">
+                <StackPanel Orientation="Horizontal">
+                    <Image Source="pack://application:,,,/Assets/PhoneBridge.png" Width="28" Height="28" />
+                    <TextBlock Text="PhoneBridge" FontSize="18" FontWeight="SemiBold" Margin="10,0,0,0" VerticalAlignment="Center" />
+                </StackPanel>
+
+                <Border Style="{StaticResource Card}" Margin="0,16,0,4" Padding="12">
+                    <StackPanel>
+                        <DockPanel>
+                            <TextBlock DockPanel.Dock="Right" Text="{Binding Hub.BatteryText}" Style="{StaticResource Secondary}" />
+                            <TextBlock Text="{Binding PhoneTitle}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                        </DockPanel>
+                        <TextBlock Text="{Binding ConnectionText}" Style="{StaticResource Secondary}" FontSize="12" Margin="0,4,0,0" />
+                        <TextBlock Text="{Binding BluetoothText}" Style="{StaticResource Secondary}" FontSize="12" Margin="0,2,0,0" />
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+
+            <Button DockPanel.Dock="Bottom" Margin="16" Command="{Binding ShowCallCommand}" Content="Show current call"
+                    Visibility="{Binding CallManager.HasCall, Converter={StaticResource BoolToVisibility}}"
+                    Style="{DynamicResource AccentButtonStyle}" HorizontalAlignment="Stretch" />
+
+            <ListBox SelectedIndex="{Binding SelectedIndex}" BorderThickness="0" Background="Transparent" Margin="8,4,8,0">
+                <ListBoxItem Padding="12,10">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Style="{StaticResource Icon}" Text="&#xE717;" />
+                        <TextBlock Text="Calls" Margin="14,0,0,0" FontSize="14" />
+                    </StackPanel>
+                </ListBoxItem>
+                <ListBoxItem Padding="12,10">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Style="{StaticResource Icon}" Text="&#xE8BD;" />
+                        <TextBlock Text="Messages" Margin="14,0,0,0" FontSize="14" />
+                    </StackPanel>
+                </ListBoxItem>
+                <ListBoxItem Padding="12,10">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Style="{StaticResource Icon}" Text="&#xEA8F;" />
+                        <TextBlock Text="Notifications" Margin="14,0,0,0" FontSize="14" />
+                    </StackPanel>
+                </ListBoxItem>
+                <ListBoxItem Padding="12,10">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Style="{StaticResource Icon}" Text="&#xE713;" />
+                        <TextBlock Text="Settings" Margin="14,0,0,0" FontSize="14" />
+                    </StackPanel>
+                </ListBoxItem>
+            </ListBox>
+        </DockPanel>
+
+        <!-- Content -->
+        <Grid Grid.Column="1">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+
+            <Border Grid.Row="0" Padding="16,10" Background="{DynamicResource SubtleFillColorSecondaryBrush}"
+                    Visibility="{Binding ShowBanner, Converter={StaticResource BoolToVisibility}}">
+                <DockPanel>
+                    <Button DockPanel.Dock="Right" Content="Settings" Command="{Binding GoToSettingsCommand}" />
+                    <TextBlock Style="{StaticResource Icon}" Text="&#xE946;" Margin="0,0,10,0" />
+                    <TextBlock Text="{Binding BannerText}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                </DockPanel>
+            </Border>
+
+            <Border Grid.Row="1" Padding="16,10" Background="{DynamicResource SystemFillColorCriticalBackgroundBrush}"
+                    Visibility="{Binding Error, Converter={StaticResource NullToVisibility}}">
+                <DockPanel>
+                    <Button DockPanel.Dock="Right" Command="{Binding DismissErrorCommand}" Padding="8,2">
+                        <TextBlock Style="{StaticResource Icon}" Text="&#xE711;" FontSize="11" />
+                    </Button>
+                    <TextBlock Style="{StaticResource Icon}" Text="&#xE7BA;" Margin="0,0,10,0" />
+                    <TextBlock Text="{Binding Error}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                </DockPanel>
+            </Border>
+
+            <ContentControl Grid.Row="2" Content="{Binding CurrentPage}" Margin="24,18,24,16" Focusable="False" />
+        </Grid>
+    </Grid>
+</Window>

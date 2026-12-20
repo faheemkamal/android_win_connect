@@ -1,0 +1,139 @@
+<UserControl x:Class="PhoneBridge.App.Views.CallsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="360" />
+            <ColumnDefinition Width="28" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+
+        <!-- Dialer -->
+        <DockPanel Grid.Column="0">
+            <TextBlock DockPanel.Dock="Top" Text="Calls" Style="{StaticResource PageTitle}" />
+
+            <Border DockPanel.Dock="Top" Style="{StaticResource Card}" Padding="12">
+                <DockPanel>
+                    <TextBlock Style="{StaticResource Icon}" Text="&#xE702;" Margin="0,0,10,0" VerticalAlignment="Top" />
+                    <TextBlock Text="{Binding Hfp.StatusText}" Style="{StaticResource Secondary}" FontSize="12" />
+                </DockPanel>
+            </Border>
+
+            <Grid DockPanel.Dock="Top" Margin="0,4,0,8">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBox x:Name="NumberBox" Text="{Binding DialText, UpdateSourceTrigger=PropertyChanged}" FontSize="24" Padding="10,6"
+                         ToolTip="Type a number or a contact name">
+                    <TextBox.InputBindings>
+                        <KeyBinding Key="Return" Command="{Binding CallCommand}" />
+                    </TextBox.InputBindings>
+                </TextBox>
+                <Button Grid.Column="1" Margin="6,0,0,0" Command="{Binding BackspaceCommand}" ToolTip="Delete" Padding="12,8">
+                    <TextBlock Style="{StaticResource Icon}" Text="&#xE750;" />
+                </Button>
+            </Grid>
+
+            <UniformGrid DockPanel.Dock="Top" Columns="3" HorizontalAlignment="Center">
+                <Button Style="{StaticResource DialKey}" Content="1" Command="{Binding DigitCommand}" CommandParameter="1" />
+                <Button Style="{StaticResource DialKey}" Content="2" Command="{Binding DigitCommand}" CommandParameter="2" />
+                <Button Style="{StaticResource DialKey}" Content="3" Command="{Binding DigitCommand}" CommandParameter="3" />
+                <Button Style="{StaticResource DialKey}" Content="4" Command="{Binding DigitCommand}" CommandParameter="4" />
+                <Button Style="{StaticResource DialKey}" Content="5" Command="{Binding DigitCommand}" CommandParameter="5" />
+                <Button Style="{StaticResource DialKey}" Content="6" Command="{Binding DigitCommand}" CommandParameter="6" />
+                <Button Style="{StaticResource DialKey}" Content="7" Command="{Binding DigitCommand}" CommandParameter="7" />
+                <Button Style="{StaticResource DialKey}" Content="8" Command="{Binding DigitCommand}" CommandParameter="8" />
+                <Button Style="{StaticResource DialKey}" Content="9" Command="{Binding DigitCommand}" CommandParameter="9" />
+                <Button Style="{StaticResource DialKey}" Content="*" Command="{Binding DigitCommand}" CommandParameter="*" />
+                <Button Style="{StaticResource DialKey}" Content="0" Command="{Binding DigitCommand}" CommandParameter="0" />
+                <Button Style="{StaticResource DialKey}" Content="+" Command="{Binding DigitCommand}" CommandParameter="+" />
+            </UniformGrid>
+
+            <Button DockPanel.Dock="Top" Style="{StaticResource CallButton}" Background="{StaticResource CallGreenBrush}"
+                    Command="{Binding CallCommand}" Margin="0,10,0,6" ToolTip="Call">
+                <TextBlock Style="{StaticResource Icon}" Text="&#xE717;" FontSize="22" Foreground="White" />
+            </Button>
+
+            <TextBlock DockPanel.Dock="Top" Text="{Binding Message}" Foreground="{DynamicResource SystemFillColorCriticalBrush}"
+                       TextWrapping="Wrap" Margin="0,4"
+                       Visibility="{Binding Message, Converter={StaticResource NullToVisibility}}" />
+
+            <ListBox ItemsSource="{Binding Matches}" BorderThickness="0" Background="Transparent" Margin="0,6,0,0"
+                     ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                <ListBox.ItemTemplate>
+                    <DataTemplate>
+                        <DockPanel>
+                            <Button DockPanel.Dock="Right" Padding="10,4" ToolTip="Call"
+                                    Command="{Binding DataContext.CallContactCommand, RelativeSource={RelativeSource AncestorType=ListBox}}"
+                                    CommandParameter="{Binding}">
+                                <TextBlock Style="{StaticResource Icon}" Text="&#xE717;" FontSize="14" />
+                            </Button>
+                            <ContentPresenter Content="{Binding Name}" ContentTemplate="{StaticResource AvatarTemplate}" Margin="0,0,10,0" />
+                            <StackPanel VerticalAlignment="Center">
+                                <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                <TextBlock Text="{Binding Detail}" Style="{StaticResource Secondary}" FontSize="12" />
+                            </StackPanel>
+                        </DockPanel>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+        </DockPanel>
+
+        <!-- Recent calls -->
+        <DockPanel Grid.Column="2">
+            <DockPanel DockPanel.Dock="Top" Margin="0,6,0,12">
+                <Button DockPanel.Dock="Right" Command="{Binding RefreshCommand}" ToolTip="Refresh" Padding="10,6">
+                    <TextBlock Style="{StaticResource Icon}" Text="&#xE72C;" FontSize="14" />
+                </Button>
+                <TextBlock Text="Recent calls" FontSize="20" FontWeight="SemiBold" VerticalAlignment="Center" />
+            </DockPanel>
+            <TextBlock DockPanel.Dock="Top" Text="Loading…" Style="{StaticResource Secondary}"
+                       Visibility="{Binding Loading, Converter={StaticResource BoolToVisibility}}" />
+            <ListBox ItemsSource="{Binding Recent}" BorderThickness="0" Background="Transparent"
+                     ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                <ListBox.ItemTemplate>
+                    <DataTemplate>
+                        <DockPanel Margin="0,2">
+                            <Button DockPanel.Dock="Right" Padding="10,4" ToolTip="Call back"
+                                    Command="{Binding DataContext.CallBackCommand, RelativeSource={RelativeSource AncestorType=ListBox}}"
+                                    CommandParameter="{Binding}">
+                                <TextBlock Style="{StaticResource Icon}" Text="&#xE717;" FontSize="14" />
+                            </Button>
+                            <TextBlock DockPanel.Dock="Right" Text="{Binding Date, Converter={StaticResource EpochTime}}"
+                                       Style="{StaticResource Secondary}" Margin="12,0" VerticalAlignment="Center" />
+                            <ContentPresenter Content="{Binding Entry.Name}" ContentTemplate="{StaticResource AvatarTemplate}" Margin="0,0,10,0" />
+                            <StackPanel VerticalAlignment="Center">
+                                <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="{Binding Glyph}" Margin="0,0,6,0">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock" BasedOn="{StaticResource Secondary}">
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsMissed}" Value="True">
+                                                        <Setter Property="Foreground" Value="{StaticResource CallRedBrush}" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+                                    <TextBlock Text="{Binding TypeText}" FontSize="12">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock" BasedOn="{StaticResource Secondary}">
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsMissed}" Value="True">
+                                                        <Setter Property="Foreground" Value="{StaticResource CallRedBrush}" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+                                </StackPanel>
+                            </StackPanel>
+                        </DockPanel>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+        </DockPanel>
+    </Grid>
+</UserControl>

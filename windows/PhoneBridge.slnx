@@ -1,0 +1,12 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/PhoneBridge.App/PhoneBridge.App.csproj" />
+    <Project Path="src/PhoneBridge.Core/PhoneBridge.Core.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/PhoneBridge.Core.Tests/PhoneBridge.Core.Tests.csproj" />
+  </Folder>
+  <Folder Name="/tools/">
+    <Project Path="tools/PhoneBridge.InteropServer/PhoneBridge.InteropServer.csproj" />
+  </Folder>
+</Solution>

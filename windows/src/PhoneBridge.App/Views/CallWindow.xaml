@@ -1,0 +1,130 @@
+<Window x:Class="PhoneBridge.App.Views.CallWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="PhoneBridge call"
+        Style="{x:Null}"
+        Width="380" SizeToContent="Height"
+        WindowStyle="None" ResizeMode="NoResize" Topmost="True" ShowInTaskbar="False" ShowActivated="False"
+        Background="{DynamicResource SolidBackgroundFillColorBaseBrush}"
+        BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}" BorderThickness="1"
+        MouseLeftButtonDown="OnDrag">
+    <Grid Margin="18,14,18,16">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <!-- Title bar -->
+        <DockPanel Grid.Row="0" Margin="0,0,0,10">
+            <Button DockPanel.Dock="Right" Command="{Binding CloseWindowCommand}" ToolTip="Hide (the call continues)"
+                    Padding="6,2" Background="Transparent" BorderThickness="0">
+                <TextBlock Style="{StaticResource Icon}" Text="&#xE711;" FontSize="12" />
+            </Button>
+            <TextBlock Text="PhoneBridge" Style="{StaticResource Secondary}" VerticalAlignment="Center" FontSize="12" />
+        </DockPanel>
+
+        <!-- Caller -->
+        <Grid Grid.Row="1">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <Grid Width="64" Height="64" Margin="0,0,14,0">
+                <Ellipse Fill="{StaticResource AvatarBrush}" />
+                <TextBlock Text="{Binding Initials}" Foreground="White" FontSize="22" FontWeight="SemiBold"
+                           HorizontalAlignment="Center" VerticalAlignment="Center" />
+                <Ellipse Visibility="{Binding HasPhoto, Converter={StaticResource BoolToVisibility}}">
+                    <Ellipse.Fill>
+                        <ImageBrush ImageSource="{Binding Photo}" Stretch="UniformToFill" />
+                    </Ellipse.Fill>
+                </Ellipse>
+            </Grid>
+            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                <TextBlock Text="{Binding DisplayName}" FontSize="20" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                <TextBlock Text="{Binding DisplayNumber}" Style="{StaticResource Secondary}"
+                           Visibility="{Binding DisplayNumber, Converter={StaticResource NullToVisibility}}" />
+                <TextBlock Text="{Binding StatusText}" Margin="0,2,0,0" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
+            </StackPanel>
+        </Grid>
+
+        <!-- Incoming: decline / answer -->
+        <Grid Grid.Row="2" Margin="0,18,0,0" Visibility="{Binding IsIncomingRinging, Converter={StaticResource BoolToVisibility}}">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition />
+                <ColumnDefinition />
+            </Grid.ColumnDefinitions>
+            <StackPanel HorizontalAlignment="Center">
+                <Button Style="{StaticResource CallButton}" Background="{StaticResource CallRedBrush}" Command="{Binding DeclineCommand}" ToolTip="Decline">
+                    <TextBlock Style="{StaticResource Icon}" Text="&#xE778;" FontSize="22" Foreground="White" />
+                </Button>
+                <TextBlock Text="Decline" HorizontalAlignment="Center" Margin="0,6,0,0" />
+            </StackPanel>
+            <StackPanel Grid.Column="1" HorizontalAlignment="Center">
+                <Button Style="{StaticResource CallButton}" Background="{StaticResource CallGreenBrush}" Command="{Binding AnswerCommand}" ToolTip="Answer">
+                    <TextBlock Style="{StaticResource Icon}" Text="&#xE717;" FontSize="22" Foreground="White" />
+                </Button>
+                <TextBlock Text="Answer" HorizontalAlignment="Center" Margin="0,6,0,0" />
+            </StackPanel>
+        </Grid>
+
+        <!-- In call: controls -->
+        <StackPanel Grid.Row="3" Margin="0,16,0,0" Visibility="{Binding IsInCall, Converter={StaticResource BoolToVisibility}}">
+            <WrapPanel HorizontalAlignment="Center">
+                <Button Style="{StaticResource InCallButton}" Command="{Binding MuteCommand}">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource Icon}" Text="&#xE720;" HorizontalAlignment="Center" FontSize="18" />
+                        <TextBlock Text="{Binding MuteLabel}" FontSize="11" HorizontalAlignment="Center" Margin="0,4,0,0" />
+                    </StackPanel>
+                </Button>
+                <Button Style="{StaticResource InCallButton}" Command="{Binding HoldCommand}">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource Icon}" Text="&#xE769;" HorizontalAlignment="Center" FontSize="18" />
+                        <TextBlock Text="{Binding HoldLabel}" FontSize="11" HorizontalAlignment="Center" Margin="0,4,0,0" />
+                    </StackPanel>
+                </Button>
+                <Button Style="{StaticResource InCallButton}" Command="{Binding KeypadCommand}">
+                    <StackPanel>
+                        <TextBlock Text="⋮⋮⋮" FontSize="14" HorizontalAlignment="Center" />
+                        <TextBlock Text="Keypad" FontSize="11" HorizontalAlignment="Center" Margin="0,4,0,0" />
+                    </StackPanel>
+                </Button>
+                <Button Style="{StaticResource InCallButton}" Command="{Binding AudioCommand}">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource Icon}" Text="&#xE8EA;" HorizontalAlignment="Center" FontSize="18" />
+                        <TextBlock Text="{Binding AudioLabel}" FontSize="11" HorizontalAlignment="Center" Margin="0,4,0,0" />
+                    </StackPanel>
+                </Button>
+            </WrapPanel>
+
+            <!-- DTMF keypad -->
+            <UniformGrid Columns="3" Width="240" Margin="0,8,0,0" HorizontalAlignment="Center"
+                         Visibility="{Binding ShowKeypad, Converter={StaticResource BoolToVisibility}}">
+                <Button Style="{StaticResource DialKey}" Content="1" Command="{Binding DtmfCommand}" CommandParameter="1" />
+                <Button Style="{StaticResource DialKey}" Content="2" Command="{Binding DtmfCommand}" CommandParameter="2" />
+                <Button Style="{StaticResource DialKey}" Content="3" Command="{Binding DtmfCommand}" CommandParameter="3" />
+                <Button Style="{StaticResource DialKey}" Content="4" Command="{Binding DtmfCommand}" CommandParameter="4" />
+                <Button Style="{StaticResource DialKey}" Content="5" Command="{Binding DtmfCommand}" CommandParameter="5" />
+                <Button Style="{StaticResource DialKey}" Content="6" Command="{Binding DtmfCommand}" CommandParameter="6" />
+                <Button Style="{StaticResource DialKey}" Content="7" Command="{Binding DtmfCommand}" CommandParameter="7" />
+                <Button Style="{StaticResource DialKey}" Content="8" Command="{Binding DtmfCommand}" CommandParameter="8" />
+                <Button Style="{StaticResource DialKey}" Content="9" Command="{Binding DtmfCommand}" CommandParameter="9" />
+                <Button Style="{StaticResource DialKey}" Content="*" Command="{Binding DtmfCommand}" CommandParameter="*" />
+                <Button Style="{StaticResource DialKey}" Content="0" Command="{Binding DtmfCommand}" CommandParameter="0" />
+                <Button Style="{StaticResource DialKey}" Content="#" Command="{Binding DtmfCommand}" CommandParameter="#" />
+            </UniformGrid>
+
+            <StackPanel HorizontalAlignment="Center" Margin="0,12,0,0">
+                <Button Style="{StaticResource CallButton}" Background="{StaticResource CallRedBrush}" Command="{Binding HangUpCommand}" ToolTip="End call">
+                    <TextBlock Style="{StaticResource Icon}" Text="&#xE778;" FontSize="22" Foreground="White" />
+                </Button>
+            </StackPanel>
+        </StackPanel>
+
+        <TextBlock Grid.Row="4" Margin="0,12,0,0" Text="{Binding AudioRouteText}" Style="{StaticResource Secondary}"
+                   FontSize="12" HorizontalAlignment="Center" TextAlignment="Center"
+                   Visibility="{Binding HasCall, Converter={StaticResource BoolToVisibility}}" />
+    </Grid>
+</Window>
