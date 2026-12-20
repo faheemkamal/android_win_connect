@@ -22,14 +22,15 @@ android {
 
     // Optional stable release signing. Provide these (e.g. from CI secrets) to sign release builds
     // with your own key; otherwise release builds fall back to the debug key.
-    val keystorePath = System.getenv("PHONEBRIDGE_KEYSTORE")
+    fun env(name: String): String? = System.getenv(name)?.takeIf { it.isNotBlank() }
+    val keystorePath = env("PHONEBRIDGE_KEYSTORE")
     signingConfigs {
-        if (!keystorePath.isNullOrBlank()) {
+        if (keystorePath != null) {
             create("release") {
                 storeFile = file(keystorePath)
-                storePassword = System.getenv("PHONEBRIDGE_KEYSTORE_PASSWORD")
-                keyAlias = System.getenv("PHONEBRIDGE_KEY_ALIAS") ?: "phonebridge"
-                keyPassword = System.getenv("PHONEBRIDGE_KEY_PASSWORD") ?: System.getenv("PHONEBRIDGE_KEYSTORE_PASSWORD")
+                storePassword = env("PHONEBRIDGE_KEYSTORE_PASSWORD")
+                keyAlias = env("PHONEBRIDGE_KEY_ALIAS") ?: "phonebridge"
+                keyPassword = env("PHONEBRIDGE_KEY_PASSWORD") ?: env("PHONEBRIDGE_KEYSTORE_PASSWORD")
             }
         }
     }

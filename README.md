@@ -198,7 +198,8 @@ cd android && ./gradlew :protocol:test                             # Kotlin prot
 
 ## Releases
 
-Releases are automatic. Each push to `main` that passes all tests becomes a GitHub release
+Releases are automatic once the signing key is stored (see below). Each push to `main` that
+passes all tests becomes a GitHub release
 `vMAJOR.MINOR.N`: `MAJOR.MINOR` comes from the [`VERSION`](VERSION) file and `N` is the CI run number,
 which also becomes the Android `versionCode`, so each release installs as an update. Details:
 
@@ -207,26 +208,30 @@ which also becomes the Android `versionCode`, so each release installs as an upd
 - Pushes that only change Markdown files or `docs/` skip CI entirely.
 - To start a new minor or major version, edit `VERSION` (for example `0.2` or `1.0`).
 
-### Stable signing (do this once)
+### Signing key (needed once)
 
-Until signing keys are set up, each release is signed with a temporary key. **Android then refuses
-to install a release over the previous one**: you have to uninstall (and pair again) every time.
-Windows updates still work, because `Install-PhoneBridge.ps1` trusts each new certificate.
+Android only installs an update when it is signed with the same key as the installed app, so
+releases are **only published once the permanent Android key is stored** as repository secrets.
+Without it, `main` is still built and tested, but no release appears.
 
-Run this once on your PC, from your clone of the repository. It needs the
-[GitHub CLI](https://cli.github.com) (signed in with `gh auth login`) and a JDK or Android Studio
-for `keytool`:
+Add the key once, in either of two ways:
 
-```powershell
-powershell -ExecutionPolicy Bypass -File tools\setup-signing.ps1
-```
+- **In the browser:** in the repository, open *Settings → Secrets and variables → Actions → New
+  repository secret* and add `ANDROID_KEYSTORE_BASE64` (the key file, base64-encoded) and
+  `ANDROID_KEYSTORE_PASSWORD`. Add `ANDROID_KEY_ALIAS` only if the alias is not `phonebridge`.
+- **With the GitHub CLI** (`gh auth login` first), from your clone of the repository:
 
-It creates an Android signing key and a Windows signing certificate in
-`Documents\PhoneBridge-signing` and stores them as the repository secrets
-`ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `WINDOWS_PFX_BASE64` and
-`WINDOWS_PFX_PASSWORD`. **Back up that folder.** GitHub secrets cannot be read back, and the
-Android key is the app's identity for every future update. After the next release, uninstall the
-temporary-key app once and install the new one; from then on releases update in place.
+  ```powershell
+  powershell -ExecutionPolicy Bypass -File tools\setup-signing.ps1 -AndroidKeystore <key.p12> -AndroidPassword <password>
+  ```
+
+  Without `-AndroidKeystore` it creates a brand-new key. A new key cannot update an app signed with a
+  different key. The script also stores a Windows signing certificate (`WINDOWS_PFX_BASE64`,
+  `WINDOWS_PFX_PASSWORD`). That part is optional: without it, Windows packages use a temporary
+  certificate, which `Install-PhoneBridge.ps1` trusts automatically.
+
+**Keep a backup of the key file and its password.** GitHub secrets cannot be read back, and without
+the key no future version can update the installed app.
 
 ## Project layout
 

@@ -1,13 +1,15 @@
 <#
 .SYNOPSIS
-  One-time setup: creates permanent signing keys for PhoneBridge releases and stores them as
-  GitHub Actions secrets, so each new release installs as an update.
+  One-time setup: stores PhoneBridge's permanent signing keys as GitHub Actions secrets, so
+  releases are published and each one installs as an update.
 
 .DESCRIPTION
-  Without these secrets, every automated release is signed with a temporary key, and Android
-  refuses to install a release over the previous one (you would have to uninstall and pair again).
+  Releases are only published once the Android key is stored, because Android refuses to update
+  an app signed with a different key (you would have to uninstall and pair again).
 
-  The script writes to -OutDir (default: Documents\PhoneBridge-signing):
+  Use -AndroidKeystore/-AndroidPassword to store a key you already have (the app on your phone was
+  signed with it). Without them a new Android key is created. Files go to -OutDir (default:
+  Documents\PhoneBridge-signing):
     phonebridge-android.p12   Android signing key: the app's identity, needed for every future update
     phonebridge-windows.pfx   Windows package signing certificate (subject "CN=PhoneBridge Dev")
     passwords.txt             The passwords for both
@@ -22,11 +24,17 @@
 
 .EXAMPLE
   cd android_win_connect
-  powershell -ExecutionPolicy Bypass -File tools\setup-signing.ps1
+  powershell -ExecutionPolicy Bypass -File tools\setup-signing.ps1 -AndroidKeystore C:\keys\phonebridge-android.p12 -AndroidPassword "..."
+
+.EXAMPLE
+  powershell -ExecutionPolicy Bypass -File tools\setup-signing.ps1      # creates a brand-new Android key
 #>
 param(
     [string]$Repo = "",
-    [string]$OutDir = (Join-Path ([Environment]::GetFolderPath("MyDocuments")) "PhoneBridge-signing")
+    [string]$OutDir = (Join-Path ([Environment]::GetFolderPath("MyDocuments")) "PhoneBridge-signing"),
+    [string]$AndroidKeystore = "",
+    [string]$AndroidPassword = "",
+    [string]$AndroidAlias = "phonebridge"
 )
 $ErrorActionPreference = "Stop"
 
@@ -60,22 +68,30 @@ if (-not $Repo) {
     $Repo = (gh repo view --json nameWithOwner -q .nameWithOwner 2>$null)
     if (-not $Repo) { throw "Run this inside your clone of the repository, or pass -Repo owner/name." }
 }
-$keytool = Find-Keytool
-
 $androidKey = Join-Path $OutDir "phonebridge-android.p12"
 $windowsPfx = Join-Path $OutDir "phonebridge-windows.pfx"
-if ((Test-Path $androidKey) -or (Test-Path $windowsPfx)) {
-    throw "$OutDir already has signing keys. Reuse them (add the secrets by hand) or choose another -OutDir."
+if ($AndroidKeystore -and -not $AndroidPassword) { throw "Pass -AndroidPassword with -AndroidKeystore." }
+if ((-not $AndroidKeystore -and (Test-Path $androidKey)) -or (Test-Path $windowsPfx)) {
+    throw "$OutDir already has signing keys. Reuse them (-AndroidKeystore) or choose another -OutDir."
 }
 New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
-$androidPassword = New-Password
 $windowsPassword = New-Password
 
 # ---------------------------------------------------------------- Android key
-Write-Host "Creating the Android signing key..."
-& $keytool -genkeypair -keystore $androidKey -storetype PKCS12 -alias phonebridge -keyalg RSA -keysize 4096 `
-    -validity 10000 -storepass $androidPassword -keypass $androidPassword -dname "CN=PhoneBridge" 2>&1 | Out-Null
-if ($LASTEXITCODE -ne 0 -or -not (Test-Path $androidKey)) { throw "keytool failed to create the Android key." }
+if ($AndroidKeystore) {
+    if (-not (Test-Path $AndroidKeystore)) { throw "Android key file not found: $AndroidKeystore" }
+    $androidKey = (Resolve-Path $AndroidKeystore).Path
+    $androidPassword = $AndroidPassword
+    Write-Host "Using the existing Android key $androidKey"
+} else {
+    $keytool = Find-Keytool
+    $androidPassword = New-Password
+    $AndroidAlias = "phonebridge"
+    Write-Host "Creating a new Android signing key..."
+    & $keytool -genkeypair -keystore $androidKey -storetype PKCS12 -alias phonebridge -keyalg RSA -keysize 4096 `
+        -validity 10000 -storepass $androidPassword -keypass $androidPassword -dname "CN=PhoneBridge" 2>&1 | Out-Null
+    if ($LASTEXITCODE -ne 0 -or -not (Test-Path $androidKey)) { throw "keytool failed to create the Android key." }
+}
 
 # ---------------------------------------------------------------- Windows certificate
 Write-Host "Creating the Windows package signing certificate..."
@@ -90,7 +106,7 @@ Remove-Item -Path "Cert:\CurrentUser\My\$($cert.Thumbprint)"
 PhoneBridge signing keys, created $(Get-Date -Format s) for $Repo
 Keep this folder private and backed up.
 
-Android key:     phonebridge-android.p12   alias: phonebridge   password: $androidPassword
+Android key:     $androidKey   alias: $AndroidAlias   password: $androidPassword
 Windows cert:    phonebridge-windows.pfx   password: $windowsPassword
 "@ | Set-Content -Path (Join-Path $OutDir "passwords.txt") -Encoding UTF8
 
@@ -102,12 +118,11 @@ function Set-RepoSecret([string]$Name, [string]$Value) {
 Write-Host "Storing the keys as GitHub Actions secrets in $Repo..."
 Set-RepoSecret "ANDROID_KEYSTORE_BASE64" ([Convert]::ToBase64String([IO.File]::ReadAllBytes($androidKey)))
 Set-RepoSecret "ANDROID_KEYSTORE_PASSWORD" $androidPassword
-Set-RepoSecret "ANDROID_KEY_ALIAS" "phonebridge"
+Set-RepoSecret "ANDROID_KEY_ALIAS" $AndroidAlias
 Set-RepoSecret "WINDOWS_PFX_BASE64" ([Convert]::ToBase64String([IO.File]::ReadAllBytes($windowsPfx)))
 Set-RepoSecret "WINDOWS_PFX_PASSWORD" $windowsPassword
 
 Write-Host ""
-Write-Host "Done. The next release is signed with these keys." -ForegroundColor Green
+Write-Host "Done. The next push to main publishes a release signed with these keys." -ForegroundColor Green
 Write-Host "Back up $OutDir now (for example to a password manager or an encrypted USB drive)."
-Write-Host "Install the next release's APK once over a clean phone install (uninstall the temporary-key build first);"
-Write-Host "after that, every release updates in place."
+Write-Host "Releases install over any PhoneBridge signed with the same Android key, keeping pairing and settings."

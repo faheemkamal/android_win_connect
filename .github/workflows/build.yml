@@ -2,8 +2,10 @@ name: Build and release
 
 # Every push to main that passes all tests publishes a GitHub release (vMAJOR.MINOR.RUN) with the
 # Android APK and the Windows MSIX attached. MAJOR.MINOR comes from the VERSION file.
-# Pull requests only build and test. Add "[skip release]" to a commit message to build without
-# releasing. Pushes that only change documentation do not run at all.
+# Releases are only published when the APK is signed with the permanent key from the
+# ANDROID_KEYSTORE_BASE64 / ANDROID_KEYSTORE_PASSWORD secrets, so every release installs over the
+# previous one. Pull requests only build and test. Add "[skip release]" to a commit message to build
+# without releasing. Pushes that only change documentation do not run at all.
 
 on:
   push:
@@ -97,7 +99,7 @@ jobs:
             } >> "$GITHUB_ENV"
             echo "mode=stable" >> "$GITHUB_OUTPUT"
           else
-            echo "No ANDROID_KEYSTORE_BASE64 secret: the APK is signed with a temporary key." >> "$GITHUB_STEP_SUMMARY"
+            echo "No ANDROID_KEYSTORE_BASE64 secret: the APK is signed with a temporary key, so no release is published. Add the signing secrets (see README → Releases)." >> "$GITHUB_STEP_SUMMARY"
             echo "mode=temporary" >> "$GITHUB_OUTPUT"
           fi
       - name: Lint and build
@@ -169,7 +171,8 @@ jobs:
     name: Publish release
     if: >-
       github.event_name != 'pull_request' && github.ref == 'refs/heads/main' &&
-      !contains(github.event.head_commit.message, '[skip release]')
+      !contains(github.event.head_commit.message, '[skip release]') &&
+      needs.android.outputs.signing == 'stable'
     needs: [version, protocol, android, windows]
     runs-on: ubuntu-latest
     permissions:
