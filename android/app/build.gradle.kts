@@ -15,8 +15,9 @@ android {
         applicationId = "dev.phonebridge.android"
         minSdk = 29
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.1.0"
+        // CI passes -PversionCode/-PversionName (see .github/workflows/build.yml); local builds use these defaults.
+        versionCode = providers.gradleProperty("versionCode").orNull?.toIntOrNull() ?: 1
+        versionName = providers.gradleProperty("versionName").orNull ?: "0.1.0"
     }
 
     // Optional stable release signing. Provide these (e.g. from CI secrets) to sign release builds

@@ -54,10 +54,10 @@ PC; you then talk on the phone.
 
 ### 1. Get the apps
 
-Each push to GitHub builds both apps (Actions tab → latest **Build** run → *Artifacts*). Tagged
-versions (`v0.1.0`, …) also appear under **Releases**. You get:
+Download the newest release from the **[Releases page](../../releases/latest)**. Every change pushed to
+`main` is built, tested and published there automatically. Each release contains:
 
-- `PhoneBridge.apk`: the Android app
+- `PhoneBridge-<version>.apk`: the Android app
 - `PhoneBridge-<version>-x64.msix`, `PhoneBridge.cer`, `Install-PhoneBridge.ps1`: the Windows app
 
 Or build them yourself: see [Building from source](#building-from-source).
@@ -196,12 +196,37 @@ cd android && ./gradlew :protocol:test                             # Kotlin prot
 ./tools/interop-test.sh                                            # C# server <-> Kotlin client
 ```
 
-**Stable signing.** Without secrets, CI signs each build with a new throwaway key. Android then
-treats every build as a different app (uninstall before updating), and Windows needs each build's
-`.cer` trusted. To keep one key, add these repository secrets:
+## Releases
 
-- Android: `ANDROID_KEYSTORE_BASE64` (base64 of a `.jks`), `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`
-- Windows: `WINDOWS_PFX_BASE64` (base64 of a `.pfx` whose subject is `CN=PhoneBridge Dev`), `WINDOWS_PFX_PASSWORD`
+Releases are automatic. Each push to `main` that passes all tests becomes a GitHub release
+`vMAJOR.MINOR.N`: `MAJOR.MINOR` comes from the [`VERSION`](VERSION) file and `N` is the CI run number,
+which also becomes the Android `versionCode`, so each release installs as an update. Details:
+
+- Pull requests are built and tested but not released.
+- Put `[skip release]` in a commit message to build without releasing.
+- Pushes that only change Markdown files or `docs/` skip CI entirely.
+- To start a new minor or major version, edit `VERSION` (for example `0.2` or `1.0`).
+
+### Stable signing (do this once)
+
+Until signing keys are set up, each release is signed with a temporary key. **Android then refuses
+to install a release over the previous one**: you have to uninstall (and pair again) every time.
+Windows updates still work, because `Install-PhoneBridge.ps1` trusts each new certificate.
+
+Run this once on your PC, from your clone of the repository. It needs the
+[GitHub CLI](https://cli.github.com) (signed in with `gh auth login`) and a JDK or Android Studio
+for `keytool`:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools\setup-signing.ps1
+```
+
+It creates an Android signing key and a Windows signing certificate in
+`Documents\PhoneBridge-signing` and stores them as the repository secrets
+`ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `WINDOWS_PFX_BASE64` and
+`WINDOWS_PFX_PASSWORD`. **Back up that folder.** GitHub secrets cannot be read back, and the
+Android key is the app's identity for every future update. After the next release, uninstall the
+temporary-key app once and install the new one; from then on releases update in place.
 
 ## Project layout
 

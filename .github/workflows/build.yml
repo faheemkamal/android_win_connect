@@ -1,14 +1,23 @@
-name: Build
+name: Build and release
+
+# Every push to main that passes all tests publishes a GitHub release (vMAJOR.MINOR.RUN) with the
+# Android APK and the Windows MSIX attached. MAJOR.MINOR comes from the VERSION file.
+# Pull requests only build and test. Add "[skip release]" to a commit message to build without
+# releasing. Pushes that only change documentation do not run at all.
 
 on:
   push:
     branches: [main]
-    tags: ["v*"]
+    paths-ignore: ["**.md", "docs/**"]
   pull_request:
   workflow_dispatch:
 
 permissions:
   contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   DOTNET_NOLOGO: "1"
@@ -16,6 +25,24 @@ env:
   TESTINGPLATFORM_TELEMETRY_OPTOUT: "1"
 
 jobs:
+  version:
+    name: Version
+    runs-on: ubuntu-latest
+    outputs:
+      name: ${{ steps.v.outputs.name }}
+      code: ${{ steps.v.outputs.code }}
+      msix: ${{ steps.v.outputs.msix }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: v
+        run: |
+          base=$(tr -d ' \r\n' < VERSION)
+          if [[ ! "$base" =~ ^[0-9]+\.[0-9]+$ ]]; then echo "VERSION must be MAJOR.MINOR, got '$base'"; exit 1; fi
+          echo "name=$base.$GITHUB_RUN_NUMBER" >> "$GITHUB_OUTPUT"
+          echo "code=$GITHUB_RUN_NUMBER" >> "$GITHUB_OUTPUT"
+          echo "msix=$base.$GITHUB_RUN_NUMBER.0" >> "$GITHUB_OUTPUT"
+          echo "Version $base.$GITHUB_RUN_NUMBER" >> "$GITHUB_STEP_SUMMARY"
+
   protocol:
     name: Protocol tests (C#, Kotlin, interop)
     runs-on: ubuntu-latest
@@ -40,9 +67,14 @@ jobs:
 
   android:
     name: Android app
+    needs: version
     runs-on: ubuntu-latest
+    outputs:
+      signing: ${{ steps.signing.outputs.mode }}
     env:
       HAS_KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
+      VERSION_NAME: ${{ needs.version.outputs.name }}
+      VERSION_CODE: ${{ needs.version.outputs.code }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-java@v6
@@ -53,31 +85,47 @@ jobs:
       - name: Install SDK platform 37.2
         run: yes | sdkmanager --licenses > /dev/null && sdkmanager "platforms;android-37.2" "build-tools;37.0.0"
       - uses: gradle/actions/setup-gradle@v6
-      - name: Release signing key (optional, from secrets)
-        if: env.HAS_KEYSTORE == 'true'
+      - name: Release signing key (from secrets)
+        id: signing
         run: |
-          echo "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" | base64 --decode > "$RUNNER_TEMP/phonebridge.jks"
-          echo "PHONEBRIDGE_KEYSTORE=$RUNNER_TEMP/phonebridge.jks" >> "$GITHUB_ENV"
-          echo "PHONEBRIDGE_KEYSTORE_PASSWORD=${{ secrets.ANDROID_KEYSTORE_PASSWORD }}" >> "$GITHUB_ENV"
-          echo "PHONEBRIDGE_KEY_ALIAS=${{ secrets.ANDROID_KEY_ALIAS }}" >> "$GITHUB_ENV"
+          if [ "$HAS_KEYSTORE" = "true" ]; then
+            echo "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" | base64 --decode > "$RUNNER_TEMP/phonebridge.jks"
+            {
+              echo "PHONEBRIDGE_KEYSTORE=$RUNNER_TEMP/phonebridge.jks"
+              echo "PHONEBRIDGE_KEYSTORE_PASSWORD=${{ secrets.ANDROID_KEYSTORE_PASSWORD }}"
+              echo "PHONEBRIDGE_KEY_ALIAS=${{ secrets.ANDROID_KEY_ALIAS }}"
+            } >> "$GITHUB_ENV"
+            echo "mode=stable" >> "$GITHUB_OUTPUT"
+          else
+            echo "No ANDROID_KEYSTORE_BASE64 secret: the APK is signed with a temporary key." >> "$GITHUB_STEP_SUMMARY"
+            echo "mode=temporary" >> "$GITHUB_OUTPUT"
+          fi
       - name: Lint and build
         working-directory: android
-        run: ./gradlew --no-daemon :app:lintDebug :app:assembleDebug :app:assembleRelease
+        run: ./gradlew --no-daemon -PversionName="$VERSION_NAME" -PversionCode="$VERSION_CODE" :app:lintDebug :app:assembleDebug :app:assembleRelease
       - name: Collect APKs
         run: |
-          mkdir -p dist
-          cp android/app/build/outputs/apk/debug/app-debug.apk dist/PhoneBridge-debug.apk
-          cp android/app/build/outputs/apk/release/app-release.apk dist/PhoneBridge.apk
+          mkdir -p dist/release dist/debug
+          cp android/app/build/outputs/apk/release/app-release.apk "dist/release/PhoneBridge-$VERSION_NAME.apk"
+          cp android/app/build/outputs/apk/debug/app-debug.apk "dist/debug/PhoneBridge-$VERSION_NAME-debug.apk"
       - uses: actions/upload-artifact@v7
         with:
           name: PhoneBridge-android
-          path: dist/*.apk
+          path: dist/release/*.apk
+      - uses: actions/upload-artifact@v7
+        with:
+          name: PhoneBridge-android-debug
+          path: dist/debug/*.apk
 
   windows:
     name: Windows app (MSIX)
+    needs: version
     runs-on: windows-latest
+    outputs:
+      signing: ${{ steps.signing.outputs.mode }}
     env:
       HAS_PFX: ${{ secrets.WINDOWS_PFX_BASE64 != '' }}
+      MSIX_VERSION: ${{ needs.version.outputs.msix }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-dotnet@v6
@@ -87,23 +135,27 @@ jobs:
         working-directory: windows
         run: dotnet test --project tests/PhoneBridge.Core.Tests
       - name: Signing certificate (from secrets)
-        if: env.HAS_PFX == 'true'
+        id: signing
         shell: pwsh
         run: |
-          $path = Join-Path $env:RUNNER_TEMP "phonebridge.pfx"
-          [IO.File]::WriteAllBytes($path, [Convert]::FromBase64String("${{ secrets.WINDOWS_PFX_BASE64 }}"))
-          "PFX_PATH=$path" | Out-File -FilePath $env:GITHUB_ENV -Append
-          "PFX_PASSWORD=${{ secrets.WINDOWS_PFX_PASSWORD }}" | Out-File -FilePath $env:GITHUB_ENV -Append
+          if ($env:HAS_PFX -eq "true") {
+            $path = Join-Path $env:RUNNER_TEMP "phonebridge.pfx"
+            [IO.File]::WriteAllBytes($path, [Convert]::FromBase64String("${{ secrets.WINDOWS_PFX_BASE64 }}"))
+            "PFX_PATH=$path" | Out-File -FilePath $env:GITHUB_ENV -Append
+            "PFX_PASSWORD=${{ secrets.WINDOWS_PFX_PASSWORD }}" | Out-File -FilePath $env:GITHUB_ENV -Append
+            "mode=stable" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          } else {
+            "No WINDOWS_PFX_BASE64 secret: the MSIX is signed with a temporary certificate." | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
+            "mode=temporary" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          }
       - name: Build and sign MSIX
         shell: pwsh
         working-directory: windows/packaging
         run: |
-          $version = "0.1.${{ github.run_number }}.0"
           if ($env:PFX_PATH) {
-            ./Build-Msix.ps1 -Version $version -CertPath $env:PFX_PATH -CertPassword $env:PFX_PASSWORD
+            ./Build-Msix.ps1 -Version $env:MSIX_VERSION -CertPath $env:PFX_PATH -CertPassword $env:PFX_PASSWORD
           } else {
-            # No signing secret: sign with a throwaway certificate (shipped as PhoneBridge.cer).
-            ./Build-Msix.ps1 -Version $version
+            ./Build-Msix.ps1 -Version $env:MSIX_VERSION
           }
       - uses: actions/upload-artifact@v7
         with:
@@ -114,19 +166,37 @@ jobs:
             windows/packaging/out/Install-PhoneBridge.ps1
 
   release:
-    name: GitHub release
-    if: startsWith(github.ref, 'refs/tags/v')
-    needs: [protocol, android, windows]
+    name: Publish release
+    if: >-
+      github.event_name != 'pull_request' && github.ref == 'refs/heads/main' &&
+      !contains(github.event.head_commit.message, '[skip release]')
+    needs: [version, protocol, android, windows]
     runs-on: ubuntu-latest
     permissions:
       contents: write
+    concurrency:
+      group: release
+      cancel-in-progress: false
+    env:
+      VERSION_NAME: ${{ needs.version.outputs.name }}
+      ANDROID_SIGNING: ${{ needs.android.outputs.signing }}
+      WINDOWS_SIGNING: ${{ needs.windows.outputs.signing }}
+      GH_TOKEN: ${{ github.token }}
     steps:
+      - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
         with:
           path: artifacts
-      - name: Publish release
-        env:
-          GH_TOKEN: ${{ github.token }}
+          pattern: PhoneBridge-*
+      - name: Write release notes
+        run: ./tools/release-notes.sh > notes.md && cat notes.md
+      - name: Publish
         run: |
-          gh release create "${GITHUB_REF_NAME}" --repo "${GITHUB_REPOSITORY}" --title "PhoneBridge ${GITHUB_REF_NAME}" --generate-notes \
-            artifacts/PhoneBridge-android/*.apk artifacts/PhoneBridge-windows/*
+          gh release create "v$VERSION_NAME" \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "PhoneBridge $VERSION_NAME" --notes "$(cat notes.md)" --generate-notes --latest \
+            artifacts/PhoneBridge-android/*.apk \
+            artifacts/PhoneBridge-windows/*.msix \
+            artifacts/PhoneBridge-windows/PhoneBridge.cer \
+            artifacts/PhoneBridge-windows/Install-PhoneBridge.ps1
+          echo "Published https://github.com/$GITHUB_REPOSITORY/releases/tag/v$VERSION_NAME" >> "$GITHUB_STEP_SUMMARY"
