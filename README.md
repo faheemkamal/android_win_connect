@@ -77,18 +77,34 @@ PhoneBridge. To do it by hand instead: double-click `PhoneBridge.cer` → *Insta
 PhoneBridge lives in the notification area (tray). Closing the window keeps it running; right-click
 the tray icon → *Exit* to quit.
 
-### 3. Install on the phone
+### 3. Install on the phone (from the PC)
 
-The most reliable way is over USB with [platform-tools](https://developer.android.com/tools/releases/platform-tools)
-(turn on *Developer options → USB debugging* first):
+If you open the APK on the phone, Google Play Protect blocks it ("App blocked to protect your
+device"). Play Protect blocks any app that reads SMS or notifications when it is installed from a
+browser, chat app or file manager, and PhoneBridge needs both. Installing from the PC over **ADB**
+(Android's developer connection) is allowed. Updates install the same way.
 
-```
-adb install -r PhoneBridge.apk
-```
+1. On the phone, once: **Settings → About phone →** tap **Build number** 7 times. Then **Settings →
+   System → Developer options →** turn on **USB debugging**.
+2. Connect the phone to the PC with a USB data cable.
+3. On the PC, put the APK in **Downloads** (or in the same folder as
+   [`tools/install-android.ps1`](tools/install-android.ps1)). Open PowerShell in the script's folder
+   and run:
 
-You can also copy the APK to the phone and open it. Google Play Protect may warn that the app is
-unknown; choose *More details → Install anyway*. In some countries Play Protect blocks sideloaded apps
-that use SMS or notification access. Installing with `adb` avoids that.
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File .\install-android.ps1
+   ```
+
+   The script downloads Google's ADB tools the first time and installs the newest PhoneBridge APK
+   it finds (or the latest release). Tap **Allow** when the phone asks to allow USB debugging.
+
+No cable? On Android 11+ use **Developer options → Wireless debugging → Pair device with pairing
+code**, then run `.\install-android.ps1 -Pair <IP:port> -Code <code>` with the address and code the
+phone shows.
+
+If the phone still refuses: in Developer options turn off **Verify apps over USB**. On Xiaomi,
+Redmi and POCO phones, also turn on **Install via USB**. If Play Protect later offers to remove
+PhoneBridge, choose to keep it.
 
 ### 4. Pair the phone and the PC
 
