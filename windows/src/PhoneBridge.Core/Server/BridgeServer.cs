@@ -346,7 +346,11 @@ public sealed class BridgeServer : IAsyncDisposable
 
             // The phone's confirmation can arrive before or after the local user decides.
             phoneConfirm = ReadEnvelopeAsync(ssl, cts.Token);
-            if (_options.AutoAcceptPairing) request.Accept();
+            if (_options.AutoAcceptPairing)
+            {
+                request.Accept();
+                PairingRequested?.Invoke(request); // observers still see the code
+            }
             else if (PairingRequested is null) request.Reject();
             else PairingRequested.Invoke(request);
 
