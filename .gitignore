@@ -1,0 +1,30 @@
+# Android / Gradle
+android/.gradle/
+android/build/
+android/*/build/
+android/local.properties
+android/.idea/
+android/.kotlin/
+*.iml
+*.apk
+*.aab
+*.keystore
+*.jks
+
+# .NET
+windows/**/bin/
+windows/**/obj/
+windows/.vs/
+windows/**/*.user
+windows/artifacts/
+windows/packaging/out/
+
+# Signing material: never commit
+*.pfx
+*.p12
+*.snk
+
+# OS / editors
+.DS_Store
+Thumbs.db
+.vscode/

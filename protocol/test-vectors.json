@@ -1,0 +1,41 @@
+{
+  "description": "Shared test vectors. Both android/protocol and windows/tests/PhoneBridge.Core.Tests check these.",
+  "pairing": [
+    {
+      "fpPhone": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=",
+      "fpPc": "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI=",
+      "nonceA": "AwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwM=",
+      "nonceB": "BAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQ=",
+      "commitment": "gWPKJq8vhdot5ATXQ6mtGGhPzrGhtb3qw8GwUnmjwFk=",
+      "code": "137293"
+    },
+    {
+      "fpPhone": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
+      "fpPc": "ICEiIyQlJicoKSorLC0uLzAxMjM0NTY3ODk6Ozw9Pj8=",
+      "nonceA": "QEFCQ0RFRkdISUpLTE1OT1BRUlNUVVZXWFlaW1xdXl8=",
+      "nonceB": "YGFiY2RlZmdoaWprbG1ub3BxcnN0dXZ3eHl6e3x9fn8=",
+      "commitment": "JyyMo5629ix6vh6ucvsjYjwXWj2gC+un9lxDWhbbMuY=",
+      "code": "040938"
+    }
+  ],
+  "frames": [
+    {
+      "comment": "kind=1 JSON frame containing {\"type\":\"ping\"}",
+      "json": "{\"type\":\"ping\"}",
+      "hex": "0000000f017b2274797065223a2270696e67227d"
+    }
+  ],
+  "messages": [
+    "{\"type\":\"hello\",\"protocol\":1,\"deviceId\":\"phone-1\",\"deviceName\":\"Pixel 9\",\"platform\":\"android\",\"appVersion\":\"0.1.0\",\"model\":\"Google Pixel 9\",\"osVersion\":\"16\",\"bluetoothName\":\"Pixel 9\",\"features\":[\"calls\",\"sms\"],\"intent\":\"connect\"}",
+    "{\"type\":\"hello\",\"protocol\":1,\"deviceId\":\"pc-1\",\"deviceName\":\"DESKTOP-1\",\"platform\":\"windows\",\"appVersion\":\"0.1.0\",\"osVersion\":\"10.0.26100\",\"bluetoothAddress\":\"A4:C3:F0:11:22:33\",\"paired\":true,\"someFutureField\":{\"x\":1}}",
+    "{\"type\":\"call.state\",\"calls\":[{\"id\":\"c7\",\"state\":\"ringing\",\"direction\":\"incoming\",\"number\":\"+15551234567\",\"name\":\"Alice Smith\",\"photo\":null,\"startedAt\":1766230000000,\"connectedAt\":null}]}",
+    "{\"type\":\"call.dial\",\"id\":5,\"number\":\"+15551234567\"}",
+    "{\"type\":\"ack\",\"replyTo\":5}",
+    "{\"type\":\"error\",\"replyTo\":6,\"code\":\"permission_denied\",\"message\":\"CALL_PHONE not granted\"}",
+    "{\"type\":\"sms.threads\",\"replyTo\":9,\"threads\":[{\"threadId\":42,\"addresses\":[\"+15551234567\"],\"names\":[\"Alice\"],\"snippet\":\"See you\",\"date\":1766230000000,\"unread\":2,\"lastFromMe\":false,\"messageCount\":120}]}",
+    "{\"type\":\"sms.received\",\"message\":{\"id\":\"sms:1234\",\"threadId\":42,\"address\":\"+15551234567\",\"body\":\"See you \\ud83d\\ude00\",\"date\":1766230000000,\"box\":\"inbox\",\"read\":false,\"kind\":\"sms\",\"hasAttachment\":false},\"name\":\"Alice\"}",
+    "{\"type\":\"notif.posted\",\"notification\":{\"key\":\"0|com.whatsapp|12|null|10123\",\"packageName\":\"com.whatsapp\",\"appName\":\"WhatsApp\",\"title\":\"Bob\",\"text\":\"Lunch?\",\"time\":1766230000000,\"actions\":[{\"index\":0,\"title\":\"Reply\",\"isReply\":true}],\"clearable\":true,\"category\":\"msg\",\"fromSmsApp\":false}}",
+    "{\"type\":\"status\",\"battery\":82,\"charging\":false,\"permissions\":{\"calls\":true,\"sms\":true},\"bluetooth\":{\"enabled\":true,\"pcBonded\":true,\"hfpConnected\":false},\"defaultSmsPackage\":\"com.google.android.apps.messaging\"}",
+    "{\"type\":\"some.future.message\",\"anything\":[1,2,3]}"
+  ]
+}
